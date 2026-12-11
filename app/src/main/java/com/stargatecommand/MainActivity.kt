@@ -259,7 +259,7 @@ private fun StargateApp() {
                     val dialOrder = if (galaxy == "UNIVERSE") listOf(2, 3, 4, 7, 8, 9, 1, 5, 6) else listOf(2, 3, 4, 7, 8, 9, 1)
                     Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        PanelCard(Modifier.weight(0.82f).fillMaxHeight()) {
+                        PanelCard(Modifier.weight(0.72f).fillMaxHeight()) {
                             Text("SGC // SYSTEMS", color = Green, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                             Text("INCOMING DATA", color = Muted, fontSize = 7.sp)
                             repeat(10) { i ->
@@ -277,7 +277,7 @@ private fun StargateApp() {
                                 }
                             }
                         }
-                        Column(Modifier.weight(3.35f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Column(Modifier.weight(3.65f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text("${galaxy} STARGATE // 01", color = Muted, fontSize = 8.sp)
                                 Text(if (dialing) "DIALING" else if (gateState.contains("WORMHOLE")) "ACTIVE" else "IDLE",
@@ -315,19 +315,29 @@ private fun StargateApp() {
                                 }
                             }
                         }
-                        PanelCard(Modifier.weight(0.78f).fillMaxHeight()) {
+                        PanelCard(Modifier.weight(0.90f).fillMaxHeight()) {
                             Text("CHEVRON LOCKS", color = Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
                             (0 until if (galaxy == "UNIVERSE") 9 else 7).forEach { index ->
                                 val lit = index < chevrons
                                 Column(Modifier.weight(1f).fillMaxWidth()
+                                    .padding(vertical = 2.dp)
                                     .border(1.dp, if (lit) Red else Muted, RoundedCornerShape(2.dp))
                                     .background(if (lit) Color(0xFF35100D) else Color(0xFF030907), RoundedCornerShape(2.dp))
-                                    .padding(1.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                                    .padding(horizontal = 3.dp, vertical = 1.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.Center) {
-                                    Text(lockedGlyphs.getOrNull(index) ?: "＋", color = if (lit) Green else Muted,
-                                        fontSize = 15.sp, fontWeight = FontWeight.Bold, fontFamily = glyphFamily)
-                                    Text("${dialOrder[index]}  ${if (lit) "LOCK" else "WAIT"}",
-                                        color = if (lit) Green else Muted, fontSize = 6.sp)
+                                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                        Text(lockedGlyphs.getOrNull(index) ?: "＋",
+                                            color = if (lit) Green else Muted, fontSize = 19.sp,
+                                            lineHeight = 21.sp, maxLines = 1, softWrap = false,
+                                            fontWeight = FontWeight.Bold, fontFamily = glyphFamily)
+                                    }
+                                    Text("CHEVRON ${dialOrder[index]}",
+                                        color = if (lit) Green else Muted, fontSize = 6.sp,
+                                        maxLines = 1, softWrap = false)
+                                    Text(if (lit) "LOCKED" else "WAITING",
+                                        color = if (lit) Green else Muted, fontSize = 6.sp,
+                                        maxLines = 1, softWrap = false)
                                 }
                             }
                             Text(if (irisClosed) "IRIS SEALED" else "IRIS OPEN", color = if (irisClosed) Green else Amber,
@@ -381,6 +391,13 @@ private fun StargateVisual(active: Boolean, irisClosed: Boolean, lockedPositions
     val rotation by animateFloatAsState(if (dialing) 360f else 0f,
         animationSpec = if (dialing) infiniteRepeatable(tween(1800, easing = LinearEasing)) else tween(500),
         label = "gateRotation")
+    val chevronTravel = (0 until 9).map { index ->
+        val physicalPosition = index + 1
+        val engaged = physicalPosition in lockedPositions
+        animateFloatAsState(if (engaged) 1f else 0f,
+            animationSpec = spring(dampingRatio = 0.62f, stiffness = 240f),
+            label = "chevronTravel$index").value
+    }
     Canvas(modifier) {
         val s = minOf(size.width, size.height) / 540f
         val cx = size.width / 2f
@@ -419,26 +436,36 @@ private fun StargateVisual(active: Boolean, irisClosed: Boolean, lockedPositions
             drawContext.canvas.nativeCanvas.drawText(glyphChar.toString(), p.x, p.y + 5f*s, glyphPaint)
         }
         }
-        // Nine physical chevrons, each with a raised housing and a lit red lock lamp.
+        // Nine mechanical chevron housings. Each arm drives inward and the red lock lamp
+        // flashes as the selected physical chevron engages.
         for (i in 0 until 9) {
             val angle = i * 40f
-            // Locked chevrons mechanically drive inward, as the lock engages.
-            val position = i + 1
-            val locked = position in lockedPositions
-            val p = pt(if (locked) 236f else 242f, angle)
+            val travel = chevronTravel[i]
+            val p = pt(244f - 15f * travel, angle)
             val a = (angle - 90f) * PI.toFloat() / 180f
             val ux = cos(a); val uy = sin(a); val vx = -uy; val vy = ux
-            val path = Path().apply {
-                moveTo(p.x + (-12f*ux-12f*vx)*s, p.y + (-12f*uy-12f*vy)*s)
-                lineTo(p.x + (12f*ux-12f*vx)*s, p.y + (12f*uy-12f*vy)*s)
-                lineTo(p.x + (9f*ux+13f*vx)*s, p.y + (9f*uy+13f*vy)*s)
-                lineTo(p.x + (-9f*ux+13f*vx)*s, p.y + (-9f*uy+13f*vy)*s)
+            fun local(radial: Float, tangent: Float) =
+                Offset(p.x + (radial * ux + tangent * vx) * s,
+                    p.y + (radial * uy + tangent * vy) * s)
+            val housing = Path().apply {
+                moveTo(local(-15f, -19f).x, local(-15f, -19f).y)
+                lineTo(local(7f, -19f).x, local(7f, -19f).y)
+                lineTo(local(22f, 0f).x, local(22f, 0f).y)
+                lineTo(local(7f, 19f).x, local(7f, 19f).y)
+                lineTo(local(-15f, 19f).x, local(-15f, 19f).y)
+                lineTo(local(0f, 0f).x, local(0f, 0f).y)
                 close()
             }
-            drawPath(path, Color(0xFF5B6861))
-            drawCircle(if (locked) Color(0xFFFF3028) else Color(0xFF26342E),
-                4.2f*s, Offset(p.x, p.y))
-            if (locked) drawCircle(Color(0xFFFF5548).copy(alpha = pulse), (8f + pulse*3f)*s, Offset(p.x,p.y), style=Stroke(2f*s))
+            drawPath(housing, if (travel > 0.85f) Color(0xFF8B2A25) else Color(0xFF26342E))
+            drawPath(housing, if (travel > 0.85f) Color(0xFFFF4A3E) else Color(0xFF718078),
+                style = Stroke(2.2f * s))
+            val lamp = local(4f, 0f)
+            drawCircle(if (travel > 0.85f) Color(0xFFFF3028) else Color(0xFF26342E),
+                (3.5f + travel * 1.4f) * s, lamp)
+            if (travel > 0.05f) {
+                drawCircle(Color(0xFFFF5548).copy(alpha = pulse * travel),
+                    (7f + pulse * 3f) * s, lamp, style = Stroke(2f * s))
+            }
         }
         // During dialing, display the currently engaged destination glyph in the gate aperture.
         if (!active && dialing && centerGlyph != null) {
