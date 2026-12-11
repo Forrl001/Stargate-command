@@ -188,16 +188,17 @@ private fun StargateApp() {
         irisClosed = true
         val symbols = target.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
         val count = if (network == "UNIVERSE") 9 else 7
+        val dialOrder = if (network == "UNIVERSE") listOf(2, 3, 4, 7, 8, 9, 1, 5, 6) else listOf(2, 3, 4, 7, 8, 9, 1)
         scope.launch {
             gateState = "DIALING // $network"
             SgcAudio.dialStart()
-            record("Automatic dial sequence started // $target")
+            record("Automatic dial sequence started // $target // lock order ${dialOrder.joinToString("-")}")
             for (i in 0 until count) {
                 delay(720)
                 val symbol = symbols.getOrNull(i) ?: if (i == count - 1) "⌖" else "•"
                 lockedGlyphs = lockedGlyphs + symbol
                 chevrons = i + 1
-                gateState = "CHEVRON ${i + 1} LOCKED"
+                gateState = "CHEVRON ${dialOrder[i]} LOCKED"
                 SgcAudio.chevronLock()
                 chirp()
             }
@@ -282,14 +283,15 @@ private fun StargateApp() {
                                     color = if (dialing || gateState.contains("WORMHOLE")) Green else Muted, fontSize = 8.sp)
                             }
                             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                val dialOrder = if (galaxy == "UNIVERSE") listOf(2, 3, 4, 7, 8, 9, 1, 5, 6) else listOf(2, 3, 4, 7, 8, 9, 1)
                                 StargateVisual(
                                     active = gateState == "WORMHOLE ESTABLISHED" || gateState == "GDO ACCEPTED // IRIS OPEN" || inbound,
                                     irisClosed = irisClosed,
-                                    lockedChevrons = chevrons,
+                                    lockedPositions = dialOrder.take(chevrons),
                                     centerGlyph = if (dialing) lockedGlyphs.lastOrNull() ?: address.trim().split(Regex("\\s+")).firstOrNull() else null,
                                     glyphTypeface = glyphTypeface,
                                     dialing = dialing,
-                                    modifier = Modifier.fillMaxHeight().aspectRatio(1f)
+                                    modifier = Modifier.fillMaxHeight().fillMaxWidth()
                                 )
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -324,7 +326,7 @@ private fun StargateApp() {
                                     verticalArrangement = Arrangement.Center) {
                                     Text(lockedGlyphs.getOrNull(index) ?: "＋", color = if (lit) Green else Muted,
                                         fontSize = 15.sp, fontWeight = FontWeight.Bold, fontFamily = glyphFamily)
-                                    Text("${index + 1}  ${if (lit) "OK" else "--"}",
+                                    Text("${index + 1}  ${if (lit) "LOCK" else "WAIT"}",
                                         color = if (lit) Green else Muted, fontSize = 6.sp)
                                 }
                             }
@@ -369,7 +371,7 @@ private fun StargateApp() {
 
 
 @Composable
-private fun StargateVisual(active: Boolean, irisClosed: Boolean, lockedChevrons: Int,
+private fun StargateVisual(active: Boolean, irisClosed: Boolean, lockedPositions: List<Int>,
     centerGlyph: String?, glyphTypeface: Typeface, dialing: Boolean, modifier: Modifier = Modifier) {
     val infinite = rememberInfiniteTransition(label = "gateMotion")
     val shimmer by infinite.animateFloat(0f, 360f, infiniteRepeatable(tween(5200, easing = LinearEasing)), label = "horizon")
@@ -408,7 +410,7 @@ private fun StargateVisual(active: Boolean, irisClosed: Boolean, lockedChevrons:
             val glyphChar = if (i == 0) 'A' else if (i < 26) ('A'.code + i).toChar()
                 else ('a'.code + i - 26).toChar()
             val glyphPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                color = if (i < lockedChevrons) android.graphics.Color.rgb(255, 190, 92)
+                color = if (i < lockedPositions.size) android.graphics.Color.rgb(255, 190, 92)
                     else android.graphics.Color.rgb(190, 205, 197)
                 textSize = 16f * s
                 textAlign = android.graphics.Paint.Align.CENTER
@@ -421,7 +423,9 @@ private fun StargateVisual(active: Boolean, irisClosed: Boolean, lockedChevrons:
         for (i in 0 until 9) {
             val angle = i * 40f
             // Locked chevrons mechanically drive inward, as the lock engages.
-            val p = pt(if (i < lockedChevrons) 236f else 242f, angle)
+            val position = i + 1
+            val locked = position in lockedPositions
+            val p = pt(if (locked) 236f else 242f, angle)
             val a = (angle - 90f) * PI.toFloat() / 180f
             val ux = cos(a); val uy = sin(a); val vx = -uy; val vy = ux
             val path = Path().apply {
@@ -432,9 +436,9 @@ private fun StargateVisual(active: Boolean, irisClosed: Boolean, lockedChevrons:
                 close()
             }
             drawPath(path, Color(0xFF5B6861))
-            drawCircle(if (i < lockedChevrons) Color(0xFFFF4A32) else Color(0xFF26342E),
+            drawCircle(if (locked) Color(0xFFFF3028) else Color(0xFF26342E),
                 4.2f*s, Offset(p.x, p.y))
-            if (i < lockedChevrons) drawCircle(Color(0xFFFF9A69), (7f + pulse*2f)*s, Offset(p.x,p.y), style=Stroke(1.5f*s))
+            if (locked) drawCircle(Color(0xFFFF5548).copy(alpha = pulse), (8f + pulse*3f)*s, Offset(p.x,p.y), style=Stroke(2f*s))
         }
         // During dialing, display the currently engaged destination glyph in the gate aperture.
         if (!active && dialing && centerGlyph != null) {
