@@ -337,7 +337,7 @@ private fun StargateVisual(active: Boolean, irisClosed: Boolean, lockedChevrons:
             ring(166f, Color(0xFF40564C), 2f)
         }
         // Twelve overlapping iris leaves slide inward to seal the event horizon.
-        if (active || irisProgress < 0.99f) {
+        if (irisClosed || irisProgress < 0.99f) {
             for (i in 0 until 12) {
                 val a = i * 30f
                 rotate(a, Offset(cx,cy)) {
