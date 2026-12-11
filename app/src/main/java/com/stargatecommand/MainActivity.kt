@@ -213,32 +213,34 @@ private fun StargateApp() {
         background = Screen, surface = Panel, primary = Green,
         onBackground = Green, onSurface = Green
     )) {
-        Column(Modifier.fillMaxSize().background(Screen).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+        Column(Modifier.fillMaxSize().background(Screen).padding(horizontal = 8.dp, vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween) {
-                Column {
-                    Text("STARGATE COMMAND", color = Green, fontSize = 22.sp, fontWeight = FontWeight.Black)
-                    Text("S.G.C. // OFFWORLD OPERATIONS NETWORK", color = Muted, fontSize = 9.sp)
+                Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                    Text("STARGATE COMMAND", color = Green, fontSize = 19.sp, fontWeight = FontWeight.Black)
+                    Text("S.G.C. // OFFWORLD OPERATIONS NETWORK", color = Muted, fontSize = 8.sp)
                 }
                 Column(horizontalAlignment = Alignment.End) {
-                    Text("●  SYSTEMS ONLINE", color = Green, fontSize = 10.sp)
-                    Text("EARTH // CHEYENNE MOUNTAIN", color = Muted, fontSize = 9.sp)
+                    Text("●  SYSTEMS ONLINE", color = Green, fontSize = 9.sp)
+                    Text("EARTH // CHEYENNE MOUNTAIN", color = Muted, fontSize = 8.sp)
                 }
             }
-            HorizontalDivider(color = Muted)
-            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            HorizontalDivider(color = Muted, thickness = 1.dp)
+            Row(Modifier.fillMaxWidth().height(29.dp), horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically) {
                 listOf("GATE CONTROL", "PLANET DATABASE", "M.A.L.P.", "EVENT LOG").forEach { item ->
                     val active = page == item
-                    OutlinedButton(onClick = { page = item }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                    OutlinedButton(onClick = { page = item },
+                        modifier = Modifier.height(27.dp),
+                        contentPadding = PaddingValues(horizontal = 9.dp, vertical = 0.dp),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = if (active) Green else Muted),
                         border = androidx.compose.foundation.BorderStroke(1.dp, if (active) Green else Muted)) {
-                        Text(item, fontSize = 9.sp)
+                        Text(item, fontSize = 8.sp)
                     }
                 }
                 Spacer(Modifier.weight(1f))
-                Text("CLASSIFIED // LEVEL 5", color = Amber, fontSize = 9.sp, modifier = Modifier.align(Alignment.CenterVertically))
+                Text("CLASSIFIED // LEVEL 5", color = Amber, fontSize = 8.sp)
             }
-
             when (page) {
                 "PLANET DATABASE" -> PlanetDatabase(galaxy, glyphFamily, { galaxy = it }, {
                     selectedWorld = it
@@ -253,101 +255,114 @@ private fun StargateApp() {
                 })
                 "EVENT LOG" -> EventLog(log)
                 else -> {
-                    Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                            PanelCard(Modifier.weight(0.72f).fillMaxHeight()) {
-                                Text("SGC // SYSTEM", color = Green, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                                Text("GATE LINK", color = Muted, fontSize = 7.sp)
-                                repeat(7) { i ->
-                                    Text(if (i < chevrons) "▓▓▓  ${i + 1}  OK" else "░░░  ${i + 1}  --",
-                                        color = if (i < chevrons) Green else Muted, fontSize = 9.sp,
-                                        fontWeight = if (i < chevrons) FontWeight.Bold else FontWeight.Normal)
-                                }
-                                Spacer(Modifier.weight(1f))
-                                Text("AUTH CODE", color = Muted, fontSize = 7.sp)
-                                Text("10183523652-4354393", color = Green, fontSize = 8.sp)
+                    Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        PanelCard(Modifier.weight(0.82f).fillMaxHeight()) {
+                            Text("SGC // SYSTEMS", color = Green, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            Text("INCOMING DATA", color = Muted, fontSize = 7.sp)
+                            repeat(10) { i ->
+                                Text(if (i < chevrons) "101 110  OK" else "010 001  --",
+                                    color = if (i < chevrons) Green else Muted, fontSize = 7.sp,
+                                    maxLines = 1)
                             }
-                            Column(Modifier.weight(2.25f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text("MILKY WAY STARGATE // 01", color = Muted, fontSize = 9.sp)
-                                    Text(if (dialing) "DIAL SEQUENCE ACTIVE" else if (gateState == "WORMHOLE ESTABLISHED") "WORMHOLE ACTIVE" else "STANDBY",
-                                        color = if (dialing || gateState == "WORMHOLE ESTABLISHED") Green else Muted, fontSize = 8.sp)
-                                }
-                                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                    StargateVisual(
-                                        active = gateState == "WORMHOLE ESTABLISHED" || gateState == "GDO ACCEPTED // IRIS OPEN" || inbound,
-                                        irisClosed = irisClosed,
-                                        lockedChevrons = chevrons,
-                                        centerGlyph = if (dialing) lockedGlyphs.lastOrNull() ?: address.trim().split(Regex("\\s+")).firstOrNull() else null,
-                                        glyphTypeface = glyphTypeface,
-                                        dialing = dialing,
-                                        modifier = Modifier.fillMaxHeight().aspectRatio(1f)
-                                    )
-                                }
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                    Text("LAST CODE // ${address.ifBlank { "--------" }}", color = Muted, fontSize = 8.sp, maxLines = 1)
-                                    Text(gateState, color = if (gateState.startsWith("ERROR")) Red else Green,
-                                        fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                }
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                    listOf("MILKY WAY", "PEGASUS", "UNIVERSE").forEach { item ->
-                                        OutlinedButton(onClick = { galaxy = item; address = ""; selectedWorld = worlds.first { it.galaxy == item }; chevrons = 0; lockedGlyphs = emptyList() },
-                                            modifier = Modifier.weight(1f), contentPadding = PaddingValues(0.dp)) {
-                                            Text(item, fontSize = 7.sp, color = if (galaxy == item) Green else Muted)
-                                        }
-                                    }
-                                    OutlinedButton(onClick = { page = "PLANET DATABASE" }, modifier = Modifier.weight(1f),
-                                        contentPadding = PaddingValues(0.dp)) { Text("DESTINATIONS", fontSize = 7.sp) }
-                                }
-                            }
-                            PanelCard(Modifier.weight(0.66f).fillMaxHeight()) {
-                                Text("CHEVRON LOCKS", color = Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                                (0 until if (galaxy == "UNIVERSE") 9 else 7).forEach { index ->
-                                    val lit = index < chevrons
-                                    Column(Modifier.weight(1f).fillMaxWidth()
-                                        .border(1.dp, if (lit) Red else Muted, RoundedCornerShape(2.dp))
-                                        .background(if (lit) Color(0xFF35100D) else Color(0xFF030907), RoundedCornerShape(2.dp))
-                                        .padding(2.dp), horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.Center) {
-                                        Text(lockedGlyphs.getOrNull(index) ?: "+", color = if (lit) Green else Muted,
-                                            fontSize = 17.sp, fontWeight = FontWeight.Bold, fontFamily = glyphFamily)
-                                        Text("${index + 1}  ${if (lit) "LOCKED" else "WAIT"}",
-                                            color = if (lit) Green else Muted, fontSize = 6.sp)
-                                    }
-                                }
-                                Spacer(Modifier.weight(0.12f))
-                                Text(if (irisClosed) "IRIS SEALED" else "IRIS OPEN", color = if (irisClosed) Green else Amber,
-                                    fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                                OutlinedButton(onClick = {
-                                    SgcAudio.iris(irisClosed); irisClosed = !irisClosed
-                                    record(if (irisClosed) "Iris closed manually" else "SECURITY ALERT // Iris opened manually")
-                                }, modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(0.dp)) {
-                                    Text(if (irisClosed) "OPEN IRIS" else "CLOSE IRIS", fontSize = 7.sp)
+                            Spacer(Modifier.weight(1f))
+                            Text("GATE STATUS", color = Muted, fontSize = 7.sp)
+                            repeat(7) { i ->
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Box(Modifier.size(width = 17.dp, height = 5.dp).background(if (i < chevrons) Green else Color(0xFF1B3328)))
+                                    Text("${i + 1}", color = Green, fontSize = 8.sp)
+                                    Text(if (i < chevrons) "OK" else "--", color = if (i < chevrons) Green else Muted, fontSize = 7.sp)
                                 }
                             }
                         }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("DESTINATION //", color = Muted, fontSize = 8.sp)
-                            Text(address.ifBlank { "NO ADDRESS SELECTED" }, color = Green, fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold, fontFamily = glyphFamily, modifier = Modifier.weight(1f), maxLines = 1)
-                            Button(onClick = { address = ""; gateState = "STANDBY"; chevrons = 0; lockedGlyphs = emptyList() },
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) { Text("RESET", fontSize = 8.sp) }
-                            Button(onClick = {
-                                if (!dialing && address.isNotBlank()) startDialing(address, galaxy)
-                                else if (address.isBlank()) page = "PLANET DATABASE"
-                            }, enabled = !dialing, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
-                                Text(if (dialing) "DIALING" else "INITIATE", fontSize = 8.sp)
+                        Column(Modifier.weight(3.35f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("${galaxy} STARGATE // 01", color = Muted, fontSize = 8.sp)
+                                Text(if (dialing) "DIALING" else if (gateState.contains("WORMHOLE")) "ACTIVE" else "IDLE",
+                                    color = if (dialing || gateState.contains("WORMHOLE")) Green else Muted, fontSize = 8.sp)
                             }
+                            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                StargateVisual(
+                                    active = gateState == "WORMHOLE ESTABLISHED" || gateState == "GDO ACCEPTED // IRIS OPEN" || inbound,
+                                    irisClosed = irisClosed,
+                                    lockedChevrons = chevrons,
+                                    centerGlyph = if (dialing) lockedGlyphs.lastOrNull() ?: address.trim().split(Regex("\\s+")).firstOrNull() else null,
+                                    glyphTypeface = glyphTypeface,
+                                    dialing = dialing,
+                                    modifier = Modifier.fillMaxHeight().aspectRatio(1f)
+                                )
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Text("LST CODE #1", color = Muted, fontSize = 7.sp)
+                                Text(gateState, color = if (gateState.startsWith("ERROR")) Red else Green,
+                                    fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Text("LST CODE #2", color = Muted, fontSize = 7.sp)
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                listOf("MILKY WAY", "PEGASUS", "UNIVERSE").forEach { item ->
+                                    OutlinedButton(onClick = {
+                                        galaxy = item; address = ""; selectedWorld = worlds.first { it.galaxy == item }
+                                        chevrons = 0; lockedGlyphs = emptyList()
+                                    }, modifier = Modifier.weight(1f).height(27.dp), contentPadding = PaddingValues(0.dp)) {
+                                        Text(item, fontSize = 7.sp, color = if (galaxy == item) Green else Muted)
+                                    }
+                                }
+                                OutlinedButton(onClick = { page = "PLANET DATABASE" },
+                                    modifier = Modifier.weight(1f).height(27.dp), contentPadding = PaddingValues(0.dp)) {
+                                    Text("DESTINATIONS", fontSize = 7.sp)
+                                }
+                            }
+                        }
+                        PanelCard(Modifier.weight(0.78f).fillMaxHeight()) {
+                            Text("CHEVRON LOCKS", color = Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                            (0 until if (galaxy == "UNIVERSE") 9 else 7).forEach { index ->
+                                val lit = index < chevrons
+                                Column(Modifier.weight(1f).fillMaxWidth()
+                                    .border(1.dp, if (lit) Red else Muted, RoundedCornerShape(2.dp))
+                                    .background(if (lit) Color(0xFF35100D) else Color(0xFF030907), RoundedCornerShape(2.dp))
+                                    .padding(1.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center) {
+                                    Text(lockedGlyphs.getOrNull(index) ?: "＋", color = if (lit) Green else Muted,
+                                        fontSize = 15.sp, fontWeight = FontWeight.Bold, fontFamily = glyphFamily)
+                                    Text("${index + 1}  ${if (lit) "OK" else "--"}",
+                                        color = if (lit) Green else Muted, fontSize = 6.sp)
+                                }
+                            }
+                            Text(if (irisClosed) "IRIS SEALED" else "IRIS OPEN", color = if (irisClosed) Green else Amber,
+                                fontSize = 7.sp, fontWeight = FontWeight.Bold)
                             OutlinedButton(onClick = {
-                                if (gateState == "WORMHOLE ESTABLISHED") {
-                                    gateState = "WORMHOLE CLOSED"; chevrons = 0; lockedGlyphs = emptyList(); record("Wormhole shut down")
-                                } else { gateState = "STANDBY"; chevrons = 0; lockedGlyphs = emptyList() }
-                            }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) { Text("CLOSE GATE", fontSize = 8.sp) }
+                                SgcAudio.iris(irisClosed); irisClosed = !irisClosed
+                                record(if (irisClosed) "Iris closed manually" else "SECURITY ALERT // Iris opened manually")
+                            }, modifier = Modifier.fillMaxWidth().height(26.dp), contentPadding = PaddingValues(0.dp)) {
+                                Text(if (irisClosed) "OPEN IRIS" else "CLOSE IRIS", fontSize = 7.sp)
+                            }
                         }
+                    }
+                    Row(Modifier.fillMaxWidth().height(27.dp), horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text("AUTH CODE", color = Muted, fontSize = 7.sp)
+                        Text("10183523652-4354393", color = Green, fontSize = 9.sp)
+                        Spacer(Modifier.weight(1f))
+                        Text("DESTINATION //", color = Muted, fontSize = 7.sp)
+                        Text(address.ifBlank { "NO ADDRESS SELECTED" }, color = Green, fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold, fontFamily = glyphFamily, maxLines = 1)
+                        Button(onClick = { address = ""; gateState = "STANDBY"; chevrons = 0; lockedGlyphs = emptyList() },
+                            contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp)) { Text("RESET", fontSize = 7.sp) }
+                        Button(onClick = {
+                            if (!dialing && address.isNotBlank()) startDialing(address, galaxy)
+                            else if (address.isBlank()) page = "PLANET DATABASE"
+                        }, enabled = !dialing, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp)) {
+                            Text(if (dialing) "DIALING" else "INITIATE", fontSize = 7.sp)
+                        }
+                        OutlinedButton(onClick = {
+                            if (gateState == "WORMHOLE ESTABLISHED") {
+                                gateState = "WORMHOLE CLOSED"; chevrons = 0; lockedGlyphs = emptyList(); record("Wormhole shut down")
+                            } else { gateState = "STANDBY"; chevrons = 0; lockedGlyphs = emptyList() }
+                        }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp)) { Text("CLOSE GATE", fontSize = 7.sp) }
                     }
                 }
             }
-            Text("SGC INTERNAL SYSTEM // SIMULATION BUILD 0.5.0", color = Muted, fontSize = 8.sp)
+            Text("SGC INTERNAL SYSTEM // SIMULATION BUILD 0.6.0", color = Muted, fontSize = 7.sp)
         }
     }
 }
