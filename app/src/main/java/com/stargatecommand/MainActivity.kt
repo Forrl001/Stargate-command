@@ -8,6 +8,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.graphics.nativeCanvas
 import android.media.AudioManager
 import android.media.ToneGenerator
+import android.media.AudioFormat
+import android.media.AudioTrack
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -52,6 +54,65 @@ private val Green = Color(0xFF8BE6A8)
 private val Muted = Color(0xFF4F9B70)
 private val Amber = Color(0xFFE6B85C)
 private val Red = Color(0xFFE56C63)
+
+// Original synthesized SGC sound effects. Generated locally at runtime; no external audio files required.
+private object SgcAudio {
+    private const val RATE = 22050
+    private fun play(durationMs: Int, sample: (Double, Double) -> Double) {
+        Thread {
+            try {
+                val count = RATE * durationMs / 1000
+                val pcm = ShortArray(count)
+                for (i in 0 until count) {
+                    val t = i.toDouble() / RATE
+                    val value = sample(t, i.toDouble() / count).coerceIn(-1.0, 1.0)
+                    pcm[i] = (value * 26000.0).toInt().toShort()
+                }
+                val track = AudioTrack.Builder()
+                    .setAudioAttributes(android.media.AudioAttributes.Builder()
+                        .setUsage(android.media.AudioAttributes.USAGE_GAME)
+                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                    .setAudioFormat(AudioFormat.Builder().setSampleRate(RATE)
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+                    .setBufferSizeInBytes(pcm.size * 2)
+                    .setTransferMode(AudioTrack.MODE_STATIC).build()
+                track.write(pcm, 0, pcm.size)
+                track.play()
+                Thread.sleep(durationMs.toLong() + 80L)
+                track.stop()
+                track.release()
+            } catch (_: Exception) { }
+        }.start()
+    }
+    fun dialStart() = play(1250) { t, p ->
+        val sweep = 95.0 - 62.0 * p
+        val rumble = sin(2.0 * PI * sweep * t) * 0.48 +
+            sin(2.0 * PI * (sweep * 1.51) * t) * 0.20
+        val pulse = (0.55 + 0.45 * sin(2.0 * PI * 7.0 * t))
+        rumble * pulse * (1.0 - p) * 1.5
+    }
+    fun chevronLock() = play(390) { t, p ->
+        val f = 105.0 + 38.0 * kotlin.math.exp(-t * 11.0)
+        val hit = sin(2.0 * PI * f * t) * kotlin.math.exp(-t * 10.0)
+        val metallic = sin(2.0 * PI * 620.0 * t) * kotlin.math.exp(-t * 19.0) * 0.28
+        (hit + metallic) * (1.0 - p * 0.25)
+    }
+    fun horizon() = play(1900) { t, p ->
+        val swell = kotlin.math.sin(PI * p).coerceAtLeast(0.0)
+        val wash = sin(2.0 * PI * (48.0 + 24.0 * p) * t) * 0.35 +
+            sin(2.0 * PI * (91.0 + 40.0 * p) * t) * 0.16
+        val shimmer = sin(2.0 * PI * 430.0 * t) * (0.12 * kotlin.math.exp(-t * 1.7))
+        (wash + shimmer) * swell
+    }
+    fun iris(opening: Boolean) = play(720) { t, p ->
+        val sweep = if (opening) 1.0 - p else p
+        val motor = sin(2.0 * PI * (145.0 + 95.0 * sweep) * t) * 0.30
+        val gear = sin(2.0 * PI * (31.0 + 9.0 * sweep) * t) * 0.38
+        val endClick = if (p > 0.88) sin(2.0 * PI * 780.0 * t) * 0.25 else 0.0
+        (motor + gear + endClick) * (0.75 + 0.25 * sin(PI * p))
+    }
+}
 
 data class World(val name: String, val address: String, val galaxy: String, val note: String)
 
@@ -123,6 +184,7 @@ private fun StargateApp() {
         val count = if (network == "UNIVERSE") 9 else 7
         scope.launch {
             gateState = "DIALING // $network"
+            SgcAudio.dialStart()
             record("Automatic dial sequence started // $target")
             for (i in 0 until count) {
                 delay(720)
@@ -130,9 +192,11 @@ private fun StargateApp() {
                 lockedGlyphs = lockedGlyphs + symbol
                 chevrons = i + 1
                 gateState = "CHEVRON ${i + 1} LOCKED"
+                SgcAudio.chevronLock()
                 chirp()
             }
             delay(350)
+            SgcAudio.horizon()
             gateState = "WORMHOLE ESTABLISHED"
             record("Wormhole established // $target")
             dialing = false
@@ -196,7 +260,7 @@ private fun StargateApp() {
                                     modifier = Modifier.weight(1f).fillMaxHeight()
                                 )
                                 Column(Modifier.width(54.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text("CHEVRONS", color = Muted, fontSize = 7.sp)
+                                    Text("CHEVRON LOCKS", color = Muted, fontSize = 7.sp)
                                     (0..8).forEach { index ->
                                         val lit = index < chevrons
                                         Column(Modifier.weight(1f).fillMaxWidth()
@@ -207,7 +271,7 @@ private fun StargateApp() {
                                             Text("${index + 1}", color = if (lit) Amber else Muted, fontSize = 7.sp)
                                             Text(lockedGlyphs.getOrNull(index) ?: "—", color = if (lit) Color(0xFFFFC477) else Color(0xFF30483A),
                                                 fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = glyphFamily)
-                                            Text(if (lit) "LOCK" else "WAIT", color = if (lit) Amber else Color(0xFF385141), fontSize = 5.sp)
+                                            Text(if (lit) "LOCKED" else "STANDBY", color = if (lit) Amber else Color(0xFF385141), fontSize = 5.sp, fontWeight = if (lit) FontWeight.Black else FontWeight.Normal)
                                         }
                                     }
                                 }
@@ -263,6 +327,7 @@ private fun StargateApp() {
                                 Text(if (irisClosed) "IRIS SEALED" else "IRIS OPEN",
                                     color = if (irisClosed) Green else Amber, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 OutlinedButton(onClick = {
+                                    SgcAudio.iris(irisClosed)
                                     irisClosed = !irisClosed
                                     record(if (irisClosed) "Iris closed manually" else "SECURITY ALERT // Iris opened manually")
                                 }, modifier = Modifier.fillMaxWidth()) {
@@ -287,6 +352,7 @@ private fun StargateApp() {
                                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters))
                                     Button(onClick = {
                                         if (gdo.trim().equals("SGC-ALPHA-1", true)) {
+                                            SgcAudio.iris(true)
                                             irisClosed = false; gateState = "GDO ACCEPTED // IRIS OPEN"
                                             record("Valid GDO received // iris opened")
                                         } else {
@@ -301,7 +367,7 @@ private fun StargateApp() {
                     }
                 }
             }
-            Text("SGC INTERNAL SYSTEM // SIMULATION BUILD 0.3.0", color = Muted, fontSize = 8.sp)
+            Text("SGC INTERNAL SYSTEM // SIMULATION BUILD 0.4.0", color = Muted, fontSize = 8.sp)
         }
     }
 }
