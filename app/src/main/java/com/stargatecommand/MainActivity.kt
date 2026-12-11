@@ -54,16 +54,16 @@ private val Red = Color(0xFFE56C63)
 data class World(val name: String, val address: String, val galaxy: String, val note: String)
 
 private val worlds = listOf(
-    World("Abydos", "⟡ △ ◇ ○ ⌂ ☆", "MILKY WAY", "Desert world // First contact"),
-    World("Chulak", "⟡ ◇ ☆ △ ○ ⌂", "MILKY WAY", "Former Jaffa stronghold"),
-    World("Cimmeria", "⟡ ○ △ ☆ ◇ ⌂", "MILKY WAY", "Protected planet"),
-    World("P3X-888", "⟡ ☆ ⌂ ◇ △ ○", "MILKY WAY", "Unas homeworld"),
-    World("Dakara", "⟡ ⌂ ○ △ ☆ ◇", "MILKY WAY", "Ancient device"),
-    World("Atlantis", "◇ ⌂ ☆ ○ △ ⟡", "PEGASUS", "Ancient city"),
-    World("Lantea", "◇ △ ⌂ ☆ ○ ⟡", "PEGASUS", "Ocean world"),
-    World("M35-117", "◇ ○ ☆ ⌂ △ ⟡", "PEGASUS", "Expedition region"),
-    World("Icarus Base", "☆ ⌂ △ ◇ ○ ⟡", "UNIVERSE", "Nine-chevron destination"),
-    World("Destiny", "☆ ○ ⌂ △ ◇ ⟡", "UNIVERSE", "Ancient ship")
+    World("Abydos", "A a L F S e", "MILKY WAY", "Desert world // First contact"),
+    World("Chulak", "A L S F e a", "MILKY WAY", "Former Jaffa stronghold"),
+    World("Cimmeria", "A e F S L a", "MILKY WAY", "Protected planet"),
+    World("P3X-888", "A S a L F e", "MILKY WAY", "Unas homeworld"),
+    World("Dakara", "A a e F S L", "MILKY WAY", "Ancient device"),
+    World("Atlantis", "B b M G T f", "PEGASUS", "Ancient city"),
+    World("Lantea", "B G b T M f", "PEGASUS", "Ocean world"),
+    World("M35-117", "B T M b G f", "PEGASUS", "Expedition region"),
+    World("Icarus Base", "C c N H U g", "UNIVERSE", "Nine-chevron destination"),
+    World("Destiny", "C U H c N g", "UNIVERSE", "Ancient ship")
 )
 
 class MainActivity : ComponentActivity() {
@@ -140,7 +140,7 @@ private fun StargateApp() {
             }
 
             when (page) {
-                "PLANET DATABASE" -> PlanetDatabase(galaxy, { galaxy = it }, { selectedWorld = it; address = it.address; page = "GATE CONTROL" })
+                "PLANET DATABASE" -> PlanetDatabase(galaxy, glyphFamily, { galaxy = it }, { selectedWorld = it; address = it.address; page = "GATE CONTROL" })
                 "M.A.L.P." -> MalpPanel(malpDeployed, malpReading, onDeploy = {
                     malpDeployed = !malpDeployed
                     malpReading = if (malpDeployed) "LINK ESTABLISHED // P3X SURFACE" else "MALP RETURNED // BAY 3"
@@ -388,7 +388,7 @@ private fun PanelCard(modifier: Modifier = Modifier, content: @Composable Column
 }
 
 @Composable
-private fun PlanetDatabase(galaxy: String, onGalaxy: (String) -> Unit, onSelect: (World) -> Unit) {
+private fun PlanetDatabase(galaxy: String, glyphFamily: FontFamily, onGalaxy: (String) -> Unit, onSelect: (World) -> Unit) {
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("KNOWN STARGATE DESTINATIONS", color = Green, fontSize = 16.sp, fontWeight = FontWeight.Bold)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -403,7 +403,7 @@ private fun PlanetDatabase(galaxy: String, onGalaxy: (String) -> Unit, onSelect:
                         Column(Modifier.weight(1f)) {
                             Text(world.name, color = Green, fontWeight = FontWeight.Bold)
                             Text(world.note, color = Muted, fontSize = 9.sp)
-                            Text(world.address, color = Amber, fontSize = 11.sp)
+                            Text(world.address, color = Amber, fontSize = 18.sp, fontFamily = glyphFamily)
                         }
                         Button(onClick = { onSelect(world) }) { Text("SELECT") }
                     }
