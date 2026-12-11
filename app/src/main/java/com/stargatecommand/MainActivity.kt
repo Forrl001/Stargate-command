@@ -271,7 +271,7 @@ private fun StargateApp() {
                     }
                 }
             }
-            Text("SGC INTERNAL SYSTEM // SIMULATION BUILD 0.2.0", color = Muted, fontSize = 8.sp)
+            Text("SGC INTERNAL SYSTEM // SIMULATION BUILD 0.3.0", color = Muted, fontSize = 8.sp)
         }
     }
 }
