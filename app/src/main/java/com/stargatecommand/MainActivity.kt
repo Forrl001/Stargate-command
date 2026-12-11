@@ -92,11 +92,14 @@ private object SgcAudio {
         val pulse = (0.55 + 0.45 * sin(2.0 * PI * 7.0 * t))
         rumble * pulse * (1.0 - p) * 1.5
     }
-    fun chevronLock() = play(390) { t, p ->
-        val f = 105.0 + 38.0 * kotlin.math.exp(-t * 11.0)
-        val hit = sin(2.0 * PI * f * t) * kotlin.math.exp(-t * 10.0)
-        val metallic = sin(2.0 * PI * 620.0 * t) * kotlin.math.exp(-t * 19.0) * 0.28
-        (hit + metallic) * (1.0 - p * 0.25)
+    fun chevronLock() = play(560) { t, p ->
+        val body = sin(2.0 * PI * (82.0 + 24.0 * kotlin.math.exp(-t * 8.0)) * t) *
+            kotlin.math.exp(-t * 5.8) * 0.72
+        val metalSnap = sin(2.0 * PI * 510.0 * t) * kotlin.math.exp(-t * 22.0) * 0.34
+        val actuator = sin(2.0 * PI * (170.0 - 65.0 * p) * t) *
+            (if (p in 0.12..0.72) 0.22 else 0.0)
+        val clunk = if (p > 0.78) sin(2.0 * PI * 960.0 * t) * kotlin.math.exp(-(t - 0.44).coerceAtLeast(0.0) * 35.0) * 0.16 else 0.0
+        body + metalSnap + actuator + clunk
     }
     fun horizon() = play(1900) { t, p ->
         val swell = kotlin.math.sin(PI * p).coerceAtLeast(0.0)
@@ -105,12 +108,15 @@ private object SgcAudio {
         val shimmer = sin(2.0 * PI * 430.0 * t) * (0.12 * kotlin.math.exp(-t * 1.7))
         (wash + shimmer) * swell
     }
-    fun iris(opening: Boolean) = play(720) { t, p ->
+    fun iris(opening: Boolean) = play(1050) { t, p ->
         val sweep = if (opening) 1.0 - p else p
-        val motor = sin(2.0 * PI * (145.0 + 95.0 * sweep) * t) * 0.30
-        val gear = sin(2.0 * PI * (31.0 + 9.0 * sweep) * t) * 0.38
-        val endClick = if (p > 0.88) sin(2.0 * PI * 780.0 * t) * 0.25 else 0.0
-        (motor + gear + endClick) * (0.75 + 0.25 * sin(PI * p))
+        val motor = sin(2.0 * PI * (74.0 + 42.0 * sweep) * t) * 0.32
+        val gear = sin(2.0 * PI * (24.0 + 13.0 * sweep) * t) * 0.42
+        val ratchetPulse = if ((t * 13.0) % 1.0 < 0.34) 0.22 else -0.08
+        val ratchet = sin(2.0 * PI * (185.0 + 40.0 * sweep) * t) *
+            ratchetPulse * (1.0 - p * 0.55)
+        val clack = if (p > 0.91) sin(2.0 * PI * 690.0 * t) * kotlin.math.exp(-(p - 0.91) * 45.0) * 0.38 else 0.0
+        (motor + gear + ratchet + clack) * (0.82 + 0.18 * sin(PI * p))
     }
 }
 
@@ -255,13 +261,14 @@ private fun StargateApp() {
                                     active = gateState == "WORMHOLE ESTABLISHED" || gateState == "GDO ACCEPTED // IRIS OPEN" || inbound,
                                     irisClosed = irisClosed,
                                     lockedChevrons = chevrons,
+                                    centerGlyph = if (dialing) lockedGlyphs.lastOrNull() else null,
                                     glyphTypeface = glyphTypeface,
                                     dialing = dialing,
                                     modifier = Modifier.weight(1f).fillMaxHeight()
                                 )
                                 Column(Modifier.width(54.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text("CHEVRON LOCKS", color = Muted, fontSize = 7.sp)
-                                    (0..8).forEach { index ->
+                                    (0 until if (galaxy == "UNIVERSE") 9 else 7).forEach { index ->
                                         val lit = index < chevrons
                                         Column(Modifier.weight(1f).fillMaxWidth()
                                             .border(1.dp, if (lit) Amber else Muted, RoundedCornerShape(3.dp))
@@ -375,7 +382,7 @@ private fun StargateApp() {
 
 @Composable
 private fun StargateVisual(active: Boolean, irisClosed: Boolean, lockedChevrons: Int,
-    glyphTypeface: Typeface, dialing: Boolean, modifier: Modifier = Modifier) {
+    centerGlyph: String?, glyphTypeface: Typeface, dialing: Boolean, modifier: Modifier = Modifier) {
     val infinite = rememberInfiniteTransition(label = "gateMotion")
     val shimmer by infinite.animateFloat(0f, 360f, infiniteRepeatable(tween(5200, easing = LinearEasing)), label = "horizon")
     val irisProgress by animateFloatAsState(if (irisClosed) 1f else 0f,
@@ -425,7 +432,8 @@ private fun StargateVisual(active: Boolean, irisClosed: Boolean, lockedChevrons:
         // Nine physical chevrons, each with a raised housing and a lit red lock lamp.
         for (i in 0 until 9) {
             val angle = i * 40f
-            val p = pt(242f, angle)
+            // Locked chevrons mechanically drive inward, as the lock engages.
+            val p = pt(if (i < lockedChevrons) 236f else 242f, angle)
             val a = (angle - 90f) * PI.toFloat() / 180f
             val ux = cos(a); val uy = sin(a); val vx = -uy; val vy = ux
             val path = Path().apply {
@@ -439,6 +447,17 @@ private fun StargateVisual(active: Boolean, irisClosed: Boolean, lockedChevrons:
             drawCircle(if (i < lockedChevrons) Color(0xFFFF4A32) else Color(0xFF26342E),
                 4.2f*s, Offset(p.x, p.y))
             if (i < lockedChevrons) drawCircle(Color(0xFFFF9A69), (7f + pulse*2f)*s, Offset(p.x,p.y), style=Stroke(1.5f*s))
+        }
+        // During dialing, display the currently engaged destination glyph in the gate aperture.
+        if (!active && dialing && centerGlyph != null) {
+            val centerPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                color = android.graphics.Color.rgb(190, 255, 225)
+                textSize = 150f * s
+                textAlign = android.graphics.Paint.Align.CENTER
+                typeface = glyphTypeface
+                setShadowLayer(16f * s, 0f, 0f, android.graphics.Color.rgb(45, 255, 155))
+            }
+            drawContext.canvas.nativeCanvas.drawText(centerGlyph, cx, cy + 52f * s, centerPaint)
         }
         // Open event horizon: liquid blue surface with moving ripples.
         if (active) {
