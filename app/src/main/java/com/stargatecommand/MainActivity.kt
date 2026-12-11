@@ -15,6 +15,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.animation.core.*
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -184,20 +186,18 @@ private fun StargateApp() {
                                     fontSize = 20.sp, fontWeight = FontWeight.Bold, fontFamily = glyphFamily)
                                 Text("STARGATE CONSTELLATION GLYPHS", color = Muted, fontSize = 9.sp)
                                 val glyphs = (1..39).toList()
-                                glyphs.chunked(13).forEach { line ->
-                                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                                        line.forEach { glyph ->
-                                            OutlinedButton(onClick = {
-                                                val mark = if (glyph <= 26) ('A'.code + glyph - 1).toChar().toString()
-                                                else ('a'.code + glyph - 27).toChar().toString()
-                                                address = if (address.isBlank()) mark else "$address $mark"
-                                            }, modifier = Modifier.weight(1f).height(27.dp),
-                                                contentPadding = PaddingValues(0.dp)) {
-                                                val glyphChar = if (glyph <= 26) ('A'.code + glyph - 1).toChar()
-                                                    else ('a'.code + glyph - 27).toChar()
-                                                Text(glyphChar.toString(), fontSize = 20.sp, fontFamily = glyphFamily,
-                                                    color = if (address.split(" ").lastOrNull() == glyphChar.toString()) Amber else Green)
-                                            }
+                                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    glyphs.forEach { glyph ->
+                                        val glyphChar = if (glyph <= 26) ('A'.code + glyph - 1).toChar()
+                                            else ('a'.code + glyph - 27).toChar()
+                                        OutlinedButton(onClick = {
+                                            val mark = glyphChar.toString()
+                                            address = if (address.isBlank()) mark else "$address $mark"
+                                        }, modifier = Modifier.size(width = 36.dp, height = 38.dp),
+                                            contentPadding = PaddingValues(0.dp)) {
+                                            Text(glyphChar.toString(), fontSize = 23.sp, fontFamily = glyphFamily,
+                                                color = if (address.split(" ").lastOrNull() == glyphChar.toString()) Amber else Green)
                                         }
                                     }
                                 }
