@@ -1,5 +1,11 @@
 package com.stargatecommand
 
+import android.graphics.Typeface
+import android.util.Base64
+import java.io.File
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.graphics.nativeCanvas
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.os.Bundle
@@ -85,6 +91,15 @@ private fun StargateApp() {
     val log = remember { mutableStateListOf<String>() }
     val scope = rememberCoroutineScope()
     val tone = remember { ToneGenerator(AudioManager.STREAM_MUSIC, 55) }
+    val context = LocalContext.current
+    val glyphTypeface = remember {
+        val encoded = context.assets.open("milkyway_font.b64").bufferedReader().use { it.readText() }
+        val fontBytes = Base64.decode(encoded, Base64.DEFAULT)
+        val fontFile = File(context.cacheDir, "stargate-milkyway.ttf")
+        fontFile.writeBytes(fontBytes)
+        Typeface.createFromFile(fontFile)
+    }
+    val glyphFamily = remember(glyphTypeface) { FontFamily(glyphTypeface) }
 
     fun record(message: String) {
         val time = SimpleDateFormat("HH:mm:ss", Locale.UK).format(Date())
@@ -140,6 +155,7 @@ private fun StargateApp() {
                                 active = gateState == "WORMHOLE ESTABLISHED" || gateState == "GDO ACCEPTED // IRIS OPEN" || inbound,
                                 irisClosed = irisClosed,
                                 lockedChevrons = chevrons,
+                                glyphTypeface = glyphTypeface,
                                 modifier = Modifier.fillMaxWidth().weight(1f)
                             )
                             Text(gateState, color = if (gateState.startsWith("ERROR")) Red else Green,
@@ -165,19 +181,22 @@ private fun StargateApp() {
                                 }
                                 Text("ACTIVE ADDRESS // $galaxy", color = Muted, fontSize = 9.sp)
                                 Text(if (address.isBlank()) "NO DESTINATION SELECTED" else address, color = Green,
-                                    fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                    fontSize = 20.sp, fontWeight = FontWeight.Bold, fontFamily = glyphFamily)
                                 Text("STARGATE CONSTELLATION GLYPHS", color = Muted, fontSize = 9.sp)
                                 val glyphs = (1..39).toList()
                                 glyphs.chunked(13).forEach { line ->
                                     Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                                         line.forEach { glyph ->
                                             OutlinedButton(onClick = {
-                                                val mark = glyph.toString().padStart(2, '0')
+                                                val mark = if (glyph <= 26) ('A'.code + glyph - 1).toChar().toString()
+                                                else ('a'.code + glyph - 27).toChar().toString()
                                                 address = if (address.isBlank()) mark else "$address $mark"
                                             }, modifier = Modifier.weight(1f).height(27.dp),
                                                 contentPadding = PaddingValues(0.dp)) {
-                                                Text(glyph.toString().padStart(2, '0'), fontSize = 8.sp,
-                                                    color = if (address.split(" ").lastOrNull() == glyph.toString().padStart(2,'0')) Amber else Green)
+                                                val glyphChar = if (glyph <= 26) ('A'.code + glyph - 1).toChar()
+                                                    else ('a'.code + glyph - 27).toChar()
+                                                Text(glyphChar.toString(), fontSize = 20.sp, fontFamily = glyphFamily,
+                                                    color = if (address.split(" ").lastOrNull() == glyphChar.toString()) Amber else Green)
                                             }
                                         }
                                     }
@@ -259,7 +278,8 @@ private fun StargateApp() {
 
 
 @Composable
-private fun StargateVisual(active: Boolean, irisClosed: Boolean, lockedChevrons: Int, modifier: Modifier = Modifier) {
+private fun StargateVisual(active: Boolean, irisClosed: Boolean, lockedChevrons: Int,
+    glyphTypeface: Typeface, modifier: Modifier = Modifier) {
     val infinite = rememberInfiniteTransition(label = "gateMotion")
     val shimmer by infinite.animateFloat(0f, 360f, infiniteRepeatable(tween(5200, easing = LinearEasing)), label = "horizon")
     val irisProgress by animateFloatAsState(if (irisClosed) 1f else 0f,
@@ -289,18 +309,16 @@ private fun StargateVisual(active: Boolean, irisClosed: Boolean, lockedChevrons:
         for (i in 0 until 39) {
             val angle = i * 360f / 39f
             val p = pt(194f, angle)
-            val color = if (i < lockedChevrons) Amber else Color(0xFFB4C2BA)
-            val a = (angle - 90f) * PI.toFloat() / 180f
-            val ux = cos(a); val uy = sin(a)
-            val vx = -uy; val vy = ux
-            val points = listOf(
-                Offset(p.x - 4f*s*ux - 5f*s*vx, p.y - 4f*s*uy - 5f*s*vy),
-                Offset(p.x + 3f*s*ux - 1f*s*vx, p.y + 3f*s*uy - 1f*s*vy),
-                Offset(p.x - 2f*s*ux + 4f*s*vx, p.y - 2f*s*uy + 4f*s*vy),
-                Offset(p.x + 5f*s*ux + 5f*s*vx, p.y + 5f*s*uy + 5f*s*vy)
-            )
-            for (j in 0..2) drawLine(color, points[j], points[j+1], 1.3f*s)
-            points.forEach { drawCircle(color, 1.7f*s, it) }
+            val glyphChar = if (i == 0) 'A' else if (i < 26) ('A'.code + i).toChar()
+                else ('a'.code + i - 26).toChar()
+            val glyphPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                color = if (i < lockedChevrons) android.graphics.Color.rgb(255, 190, 92)
+                    else android.graphics.Color.rgb(190, 205, 197)
+                textSize = 16f * s
+                textAlign = android.graphics.Paint.Align.CENTER
+                typeface = glyphTypeface
+            }
+            drawContext.canvas.nativeCanvas.drawText(glyphChar.toString(), p.x, p.y + 5f*s, glyphPaint)
         }
         // Nine physical chevrons, each with a raised housing and a lit red lock lamp.
         for (i in 0 until 9) {
