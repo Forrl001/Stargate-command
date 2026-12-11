@@ -256,6 +256,7 @@ private fun StargateApp() {
                 })
                 "EVENT LOG" -> EventLog(log)
                 else -> {
+                    val dialOrder = if (galaxy == "UNIVERSE") listOf(2, 3, 4, 7, 8, 9, 1, 5, 6) else listOf(2, 3, 4, 7, 8, 9, 1)
                     Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         PanelCard(Modifier.weight(0.82f).fillMaxHeight()) {
@@ -283,7 +284,6 @@ private fun StargateApp() {
                                     color = if (dialing || gateState.contains("WORMHOLE")) Green else Muted, fontSize = 8.sp)
                             }
                             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                val dialOrder = if (galaxy == "UNIVERSE") listOf(2, 3, 4, 7, 8, 9, 1, 5, 6) else listOf(2, 3, 4, 7, 8, 9, 1)
                                 StargateVisual(
                                     active = gateState == "WORMHOLE ESTABLISHED" || gateState == "GDO ACCEPTED // IRIS OPEN" || inbound,
                                     irisClosed = irisClosed,
@@ -326,7 +326,7 @@ private fun StargateApp() {
                                     verticalArrangement = Arrangement.Center) {
                                     Text(lockedGlyphs.getOrNull(index) ?: "＋", color = if (lit) Green else Muted,
                                         fontSize = 15.sp, fontWeight = FontWeight.Bold, fontFamily = glyphFamily)
-                                    Text("${index + 1}  ${if (lit) "LOCK" else "WAIT"}",
+                                    Text("${dialOrder[index]}  ${if (lit) "LOCK" else "WAIT"}",
                                         color = if (lit) Green else Muted, fontSize = 6.sp)
                                 }
                             }
