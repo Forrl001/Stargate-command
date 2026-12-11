@@ -84,6 +84,7 @@ private fun StargateApp() {
     var gateState by remember { mutableStateOf("STANDBY") }
     var dialing by remember { mutableStateOf(false) }
     var chevrons by remember { mutableIntStateOf(0) }
+    var lockedGlyphs by remember { mutableStateOf(emptyList<String>()) }
     var irisClosed by remember { mutableStateOf(true) }
     var inbound by remember { mutableStateOf(false) }
     var gdo by remember { mutableStateOf("") }
@@ -110,6 +111,33 @@ private fun StargateApp() {
     }
 
     fun chirp() { tone.startTone(ToneGenerator.TONE_PROP_BEEP, 110) }
+
+    fun startDialing(target: String, network: String) {
+        if (dialing || target.isBlank()) return
+        dialing = true
+        chevrons = 0
+        lockedGlyphs = emptyList()
+        inbound = false
+        irisClosed = true
+        val symbols = target.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+        val count = if (network == "UNIVERSE") 9 else 7
+        scope.launch {
+            gateState = "DIALING // $network"
+            record("Automatic dial sequence started // $target")
+            for (i in 0 until count) {
+                delay(720)
+                val symbol = symbols.getOrNull(i) ?: if (i == count - 1) "⌖" else "•"
+                lockedGlyphs = lockedGlyphs + symbol
+                chevrons = i + 1
+                gateState = "CHEVRON ${i + 1} LOCKED"
+                chirp()
+            }
+            delay(350)
+            gateState = "WORMHOLE ESTABLISHED"
+            record("Wormhole established // $target")
+            dialing = false
+        }
+    }
 
     MaterialTheme(colorScheme = darkColorScheme(
         background = Screen, surface = Panel, primary = Green,
@@ -142,7 +170,12 @@ private fun StargateApp() {
             }
 
             when (page) {
-                "PLANET DATABASE" -> PlanetDatabase(galaxy, glyphFamily, { galaxy = it }, { selectedWorld = it; address = it.address; page = "GATE CONTROL" })
+                "PLANET DATABASE" -> PlanetDatabase(galaxy, glyphFamily, { galaxy = it }, {
+                    selectedWorld = it
+                    address = it.address
+                    page = "GATE CONTROL"
+                    startDialing(it.address, it.galaxy)
+                })
                 "M.A.L.P." -> MalpPanel(malpDeployed, malpReading, onDeploy = {
                     malpDeployed = !malpDeployed
                     malpReading = if (malpDeployed) "LINK ESTABLISHED // P3X SURFACE" else "MALP RETURNED // BAY 3"
@@ -153,22 +186,35 @@ private fun StargateApp() {
                     Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                         PanelCard(Modifier.weight(1.05f).fillMaxHeight()) {
                             Text("MILKY WAY STARGATE // 01", color = Muted, fontSize = 9.sp)
-                            StargateVisual(
-                                active = gateState == "WORMHOLE ESTABLISHED" || gateState == "GDO ACCEPTED // IRIS OPEN" || inbound,
-                                irisClosed = irisClosed,
-                                lockedChevrons = chevrons,
-                                glyphTypeface = glyphTypeface,
-                                modifier = Modifier.fillMaxWidth().weight(1f)
-                            )
-                            Text(gateState, color = if (gateState.startsWith("ERROR")) Red else Green,
-                                fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            Text("CHEVRONS LOCKED: $chevrons / 7", color = Muted, fontSize = 9.sp)
-                            Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                                (1..9).forEach { n ->
-                                    Box(Modifier.weight(1f).height(6.dp).background(
-                                        if (n <= chevrons) Amber else Color(0xFF20352A), RoundedCornerShape(2.dp)))
+                            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                StargateVisual(
+                                    active = gateState == "WORMHOLE ESTABLISHED" || gateState == "GDO ACCEPTED // IRIS OPEN" || inbound,
+                                    irisClosed = irisClosed,
+                                    lockedChevrons = chevrons,
+                                    glyphTypeface = glyphTypeface,
+                                    dialing = dialing,
+                                    modifier = Modifier.weight(1f).fillMaxHeight()
+                                )
+                                Column(Modifier.width(54.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text("CHEVRONS", color = Muted, fontSize = 7.sp)
+                                    (0..8).forEach { index ->
+                                        val lit = index < chevrons
+                                        Column(Modifier.weight(1f).fillMaxWidth()
+                                            .border(1.dp, if (lit) Amber else Muted, RoundedCornerShape(3.dp))
+                                            .background(if (lit) Color(0xFF392719) else Color(0xFF07100B), RoundedCornerShape(3.dp))
+                                            .padding(2.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.Center) {
+                                            Text("${index + 1}", color = if (lit) Amber else Muted, fontSize = 7.sp)
+                                            Text(lockedGlyphs.getOrNull(index) ?: "—", color = if (lit) Color(0xFFFFC477) else Color(0xFF30483A),
+                                                fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = glyphFamily)
+                                            Text(if (lit) "LOCK" else "WAIT", color = if (lit) Amber else Color(0xFF385141), fontSize = 5.sp)
+                                        }
+                                    }
                                 }
                             }
+                            Text(gateState, color = if (gateState.startsWith("ERROR")) Red else Green,
+                                fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text("CHEVRONS LOCKED: $chevrons / ${if (galaxy == "UNIVERSE") 9 else 7}", color = Muted, fontSize = 9.sp)
                         }
                         Column(Modifier.weight(1.25f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                             PanelCard(Modifier.weight(1.2f)) {
@@ -205,24 +251,8 @@ private fun StargateApp() {
                                     Button(onClick = { address = ""; gateState = "ADDRESS CLEARED" },
                                         modifier = Modifier.weight(1f)) { Text("CLEAR", fontSize = 9.sp) }
                                     Button(onClick = {
-                                        if (!dialing && address.isNotBlank()) {
-                                            dialing = true
-                                            val target = address
-                                            val count = if (galaxy == "UNIVERSE") 9 else 7
-                                            scope.launch {
-                                                gateState = "ESTABLISHING CONNECTION"
-                                                record("Dial sequence started // $target")
-                                                for (i in 1..count) {
-                                                    chevrons = i; chirp()
-                                                    gateState = "CHEVRON $i LOCKED"
-                                                    delay(650)
-                                                }
-                                                gateState = "WORMHOLE ESTABLISHED"
-                                                inbound = false
-                                                record("Wormhole established // $target")
-                                                dialing = false
-                                            }
-                                        } else if (address.isBlank()) gateState = "ERROR // SELECT DESTINATION"
+                                        if (!dialing && address.isNotBlank()) startDialing(address, galaxy)
+                                        else if (address.isBlank()) gateState = "ERROR // SELECT DESTINATION"
                                     }, modifier = Modifier.weight(1f), enabled = !dialing) {
                                         Text(if (dialing) "DIALING..." else "INITIATE DIAL", fontSize = 9.sp)
                                     }
@@ -279,12 +309,15 @@ private fun StargateApp() {
 
 @Composable
 private fun StargateVisual(active: Boolean, irisClosed: Boolean, lockedChevrons: Int,
-    glyphTypeface: Typeface, modifier: Modifier = Modifier) {
+    glyphTypeface: Typeface, dialing: Boolean, modifier: Modifier = Modifier) {
     val infinite = rememberInfiniteTransition(label = "gateMotion")
     val shimmer by infinite.animateFloat(0f, 360f, infiniteRepeatable(tween(5200, easing = LinearEasing)), label = "horizon")
     val irisProgress by animateFloatAsState(if (irisClosed) 1f else 0f,
         animationSpec = tween(850, easing = FastOutSlowInEasing), label = "iris")
     val pulse by infinite.animateFloat(0.25f, 1f, infiniteRepeatable(tween(1100), RepeatMode.Reverse), label = "pulse")
+    val rotation by animateFloatAsState(if (dialing) 360f else 0f,
+        animationSpec = if (dialing) infiniteRepeatable(tween(1800, easing = LinearEasing)) else tween(500),
+        label = "gateRotation")
     Canvas(modifier) {
         val s = minOf(size.width, size.height) / 540f
         val cx = size.width / 2f
@@ -305,6 +338,8 @@ private fun StargateVisual(active: Boolean, irisClosed: Boolean, lockedChevrons:
         ring(194f, Color(0xFF293B34), 13f)
         ring(181f, Color(0xFF9AA69F), 2f)
         ring(170f, Color(0xFF07110D), 3f)
+        // Inner glyph track rotates during the dial sequence.
+        rotate(rotation, Offset(cx, cy)) {
         // Thirty-nine engraved constellation glyphs on the inner track.
         for (i in 0 until 39) {
             val angle = i * 360f / 39f
@@ -319,6 +354,7 @@ private fun StargateVisual(active: Boolean, irisClosed: Boolean, lockedChevrons:
                 typeface = glyphTypeface
             }
             drawContext.canvas.nativeCanvas.drawText(glyphChar.toString(), p.x, p.y + 5f*s, glyphPaint)
+        }
         }
         // Nine physical chevrons, each with a raised housing and a lit red lock lamp.
         for (i in 0 until 9) {
