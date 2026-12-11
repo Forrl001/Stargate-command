@@ -8,6 +8,17 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.Canvas
+import androidx.compose.animation.core.*
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.math.PI
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -122,34 +133,58 @@ private fun StargateApp() {
                 })
                 "EVENT LOG" -> EventLog(log)
                 else -> {
-                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Column(Modifier.weight(1.15f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                            PanelCard(Modifier.weight(1f)) {
+                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                        PanelCard(Modifier.weight(1.05f).fillMaxHeight()) {
+                            Text("MILKY WAY STARGATE // 01", color = Muted, fontSize = 9.sp)
+                            StargateVisual(
+                                active = gateState == "WORMHOLE ESTABLISHED" || gateState == "GDO ACCEPTED // IRIS OPEN" || inbound,
+                                irisClosed = irisClosed,
+                                lockedChevrons = chevrons,
+                                modifier = Modifier.fillMaxWidth().weight(1f)
+                            )
+                            Text(gateState, color = if (gateState.startsWith("ERROR")) Red else Green,
+                                fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text("CHEVRONS LOCKED: $chevrons / 7", color = Muted, fontSize = 9.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                (1..9).forEach { n ->
+                                    Box(Modifier.weight(1f).height(6.dp).background(
+                                        if (n <= chevrons) Amber else Color(0xFF20352A), RoundedCornerShape(2.dp)))
+                                }
+                            }
+                        }
+                        Column(Modifier.weight(1.25f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            PanelCard(Modifier.weight(1.2f)) {
                                 Text("DESTINATION NETWORK", color = Muted, fontSize = 10.sp)
-                                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                     listOf("MILKY WAY", "PEGASUS", "UNIVERSE").forEach { item ->
                                         OutlinedButton(onClick = { galaxy = item; address = ""; selectedWorld = worlds.first { it.galaxy == item } },
-                                            contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp)) {
-                                            Text(item, fontSize = 8.sp, color = if (galaxy == item) Green else Muted)
+                                            contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)) {
+                                            Text(item, fontSize = 7.sp, color = if (galaxy == item) Green else Muted)
                                         }
                                     }
                                 }
                                 Text("ACTIVE ADDRESS // $galaxy", color = Muted, fontSize = 9.sp)
-                                Text(if (address.isBlank()) "NO DESTINATION SELECTED" else address, color = Green, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                                Text("MANUAL GLYPH INPUT", color = Muted, fontSize = 9.sp)
-                                val glyphs = listOf("⌖","△","◇","○","⌂","☆","⬡","✦","▽","⊙","⌘","✧")
-                                glyphs.chunked(6).forEach { line ->
-                                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(if (address.isBlank()) "NO DESTINATION SELECTED" else address, color = Green,
+                                    fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                Text("STARGATE CONSTELLATION GLYPHS", color = Muted, fontSize = 9.sp)
+                                val glyphs = (1..39).toList()
+                                glyphs.chunked(13).forEach { line ->
+                                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                                         line.forEach { glyph ->
-                                            OutlinedButton(onClick = { address = if (address.isBlank()) glyph else "$address $glyph" },
-                                                modifier = Modifier.weight(1f).height(34.dp), contentPadding = PaddingValues(0.dp)) {
-                                                Text(glyph, fontSize = 17.sp)
+                                            OutlinedButton(onClick = {
+                                                val mark = glyph.toString().padStart(2, '0')
+                                                address = if (address.isBlank()) mark else "$address $mark"
+                                            }, modifier = Modifier.weight(1f).height(27.dp),
+                                                contentPadding = PaddingValues(0.dp)) {
+                                                Text(glyph.toString().padStart(2, '0'), fontSize = 8.sp,
+                                                    color = if (address.split(" ").lastOrNull() == glyph.toString().padStart(2,'0')) Amber else Green)
                                             }
                                         }
                                     }
                                 }
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Button(onClick = { address = ""; gateState = "ADDRESS CLEARED" }, modifier = Modifier.weight(1f)) { Text("CLEAR") }
+                                    Button(onClick = { address = ""; gateState = "ADDRESS CLEARED" },
+                                        modifier = Modifier.weight(1f)) { Text("CLEAR", fontSize = 9.sp) }
                                     Button(onClick = {
                                         if (!dialing && address.isNotBlank()) {
                                             dialing = true
@@ -168,54 +203,38 @@ private fun StargateApp() {
                                                 record("Wormhole established // $target")
                                                 dialing = false
                                             }
-                                        } else if (address.isBlank()) {
-                                            gateState = "ERROR // SELECT DESTINATION"
-                                        }
-                                    }, modifier = Modifier.weight(1f), enabled = !dialing) { Text(if (dialing) "DIALING..." else "INITIATE DIAL") }
+                                        } else if (address.isBlank()) gateState = "ERROR // SELECT DESTINATION"
+                                    }, modifier = Modifier.weight(1f), enabled = !dialing) {
+                                        Text(if (dialing) "DIALING..." else "INITIATE DIAL", fontSize = 9.sp)
+                                    }
                                 }
                             }
-                        }
-                        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                            PanelCard(Modifier.weight(1f)) {
-                                Text("GATE STATUS", color = Muted, fontSize = 10.sp)
-                                Box(Modifier.fillMaxWidth().weight(1f).border(1.dp, Muted, RoundedCornerShape(8.dp))
-                                    .background(Color(0xFF06110C), RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                        Text(if (gateState == "WORMHOLE ESTABLISHED") "◉" else "◎", color = if (gateState == "WORMHOLE ESTABLISHED") Green else Muted, fontSize = 58.sp)
-                                        Text(gateState, color = if (gateState.startsWith("ERROR")) Red else Green, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                        Text("CHEVRONS LOCKED: $chevrons", color = Muted, fontSize = 9.sp)
-                                    }
+                            PanelCard(Modifier.weight(0.8f)) {
+                                Text("IRIS SECURITY // TITANIUM DIAPHRAGM", color = Muted, fontSize = 9.sp)
+                                Text(if (irisClosed) "IRIS SEALED" else "IRIS OPEN",
+                                    color = if (irisClosed) Green else Amber, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                OutlinedButton(onClick = {
+                                    irisClosed = !irisClosed
+                                    record(if (irisClosed) "Iris closed manually" else "SECURITY ALERT // Iris opened manually")
+                                }, modifier = Modifier.fillMaxWidth()) {
+                                    Text(if (irisClosed) "OPEN IRIS" else "CLOSE IRIS")
                                 }
-                                Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    (1..9).forEach { n ->
-                                        Box(Modifier.weight(1f).height(8.dp).background(if (n <= chevrons) Green else Color(0xFF20352A), RoundedCornerShape(2.dp)))
-                                    }
-                                }
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                     OutlinedButton(onClick = {
                                         if (gateState == "WORMHOLE ESTABLISHED") {
                                             gateState = "WORMHOLE CLOSED"; chevrons = 0; record("Wormhole shut down")
                                         } else { gateState = "STANDBY"; chevrons = 0 }
-                                    }, modifier = Modifier.weight(1f)) { Text("CLOSE GATE", fontSize = 9.sp) }
+                                    }, modifier = Modifier.weight(1f)) { Text("CLOSE GATE", fontSize = 8.sp) }
                                     OutlinedButton(onClick = {
                                         inbound = true; gateState = "INCOMING WORMHOLE"
-                                        record("WARNING // Incoming offworld activation")
-                                        chirp()
-                                    }, modifier = Modifier.weight(1f)) { Text("SIMULATE INBOUND", fontSize = 9.sp) }
+                                        record("WARNING // Incoming offworld activation"); chirp()
+                                    }, modifier = Modifier.weight(1f)) { Text("INBOUND", fontSize = 8.sp) }
                                 }
-                            }
-                            PanelCard(Modifier.height(142.dp)) {
-                                Text("IRIS SECURITY", color = Muted, fontSize = 10.sp)
-                                Text(if (irisClosed) "TITANIUM IRIS // CLOSED" else "WARNING // IRIS OPEN", color = if (irisClosed) Green else Red, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                OutlinedButton(onClick = {
-                                    irisClosed = !irisClosed
-                                    record(if (irisClosed) "Iris closed manually" else "SECURITY ALERT // Iris opened manually")
-                                }, modifier = Modifier.fillMaxWidth()) { Text(if (irisClosed) "OPEN IRIS" else "CLOSE IRIS") }
                                 if (inbound) {
-                                    Text("INBOUND // GDO AUTHENTICATION", color = Amber, fontSize = 9.sp)
+                                    Text("INBOUND // GDO AUTHENTICATION", color = Amber, fontSize = 8.sp)
                                     OutlinedTextField(value = gdo, onValueChange = { gdo = it },
                                         modifier = Modifier.fillMaxWidth(), singleLine = true,
-                                        placeholder = { Text("Enter SG team code") },
+                                        placeholder = { Text("SG team code") },
                                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters))
                                     Button(onClick = {
                                         if (gdo.trim().equals("SGC-ALPHA-1", true)) {
@@ -235,6 +254,111 @@ private fun StargateApp() {
             }
             Text("SGC INTERNAL SYSTEM // SIMULATION BUILD 0.2.0", color = Muted, fontSize = 8.sp)
         }
+    }
+}
+
+
+@Composable
+private fun StargateVisual(active: Boolean, irisClosed: Boolean, lockedChevrons: Int, modifier: Modifier = Modifier) {
+    val infinite = rememberInfiniteTransition(label = "gateMotion")
+    val shimmer by infinite.animateFloat(0f, 360f, infiniteRepeatable(tween(5200, easing = LinearEasing)), label = "horizon")
+    val irisProgress by animateFloatAsState(if (irisClosed) 1f else 0f,
+        animationSpec = tween(850, easing = FastOutSlowInEasing), label = "iris")
+    val pulse by infinite.animateFloat(0.25f, 1f, infiniteRepeatable(tween(1100), RepeatMode.Reverse), label = "pulse")
+    Canvas(modifier) {
+        val s = minOf(size.width, size.height) / 540f
+        val cx = size.width / 2f
+        val cy = size.height / 2f
+        fun pt(r: Float, deg: Float): Offset {
+            val a = (deg - 90f) * PI.toFloat() / 180f
+            return Offset(cx + cos(a) * r * s, cy + sin(a) * r * s)
+        }
+        fun ring(r: Float, color: Color, stroke: Float) {
+            drawCircle(color, r * s, Offset(cx, cy), style = Stroke(stroke * s))
+        }
+        // Deep shadow and the segmented metal body.
+        drawCircle(Color(0xFF010302), 252f * s, Offset(cx, cy))
+        ring(246f, Color(0xFF26342F), 31f)
+        ring(231f, Color(0xFF718078), 5f)
+        ring(219f, Color(0xFF101B17), 9f)
+        ring(207f, Color(0xFF9AA69F), 2.5f)
+        ring(194f, Color(0xFF293B34), 13f)
+        ring(181f, Color(0xFF9AA69F), 2f)
+        ring(170f, Color(0xFF07110D), 3f)
+        // Thirty-nine engraved constellation glyphs on the inner track.
+        for (i in 0 until 39) {
+            val angle = i * 360f / 39f
+            val p = pt(194f, angle)
+            val color = if (i < lockedChevrons) Amber else Color(0xFFB4C2BA)
+            val a = (angle - 90f) * PI.toFloat() / 180f
+            val ux = cos(a); val uy = sin(a)
+            val vx = -uy; val vy = ux
+            val points = listOf(
+                Offset(p.x - 4f*s*ux - 5f*s*vx, p.y - 4f*s*uy - 5f*s*vy),
+                Offset(p.x + 3f*s*ux - 1f*s*vx, p.y + 3f*s*uy - 1f*s*vy),
+                Offset(p.x - 2f*s*ux + 4f*s*vx, p.y - 2f*s*uy + 4f*s*vy),
+                Offset(p.x + 5f*s*ux + 5f*s*vx, p.y + 5f*s*uy + 5f*s*vy)
+            )
+            for (j in 0..2) drawLine(color, points[j], points[j+1], 1.3f*s)
+            points.forEach { drawCircle(color, 1.7f*s, it) }
+        }
+        // Nine physical chevrons, each with a raised housing and a lit red lock lamp.
+        for (i in 0 until 9) {
+            val angle = i * 40f
+            val p = pt(242f, angle)
+            val a = (angle - 90f) * PI.toFloat() / 180f
+            val ux = cos(a); val uy = sin(a); val vx = -uy; val vy = ux
+            val path = Path().apply {
+                moveTo(p.x + (-12f*ux-12f*vx)*s, p.y + (-12f*uy-12f*vy)*s)
+                lineTo(p.x + (12f*ux-12f*vx)*s, p.y + (12f*uy-12f*vy)*s)
+                lineTo(p.x + (9f*ux+13f*vx)*s, p.y + (9f*uy+13f*vy)*s)
+                lineTo(p.x + (-9f*ux+13f*vx)*s, p.y + (-9f*uy+13f*vy)*s)
+                close()
+            }
+            drawPath(path, Color(0xFF5B6861))
+            drawCircle(if (i < lockedChevrons) Color(0xFFFF4A32) else Color(0xFF26342E),
+                4.2f*s, Offset(p.x, p.y))
+            if (i < lockedChevrons) drawCircle(Color(0xFFFF9A69), (7f + pulse*2f)*s, Offset(p.x,p.y), style=Stroke(1.5f*s))
+        }
+        // Open event horizon: liquid blue surface with moving ripples.
+        if (active) {
+            drawCircle(Brush.radialGradient(
+                listOf(Color(0xFFB8F5FF), Color(0xFF268CC4), Color(0xFF07385F), Color(0xFF06131F)),
+                center = Offset(cx, cy), radius = 174f*s), 166f*s, Offset(cx, cy))
+            for (i in 0..3) {
+                rotate(shimmer + i*90f, Offset(cx,cy)) {
+                    drawArc(Color(0xFFB6F5FF).copy(alpha = 0.18f), 12f + i*70f, 105f,
+                        false, Offset(cx-145f*s,cy-145f*s), Size(290f*s,290f*s), style=Stroke(3f*s))
+                }
+            }
+            drawCircle(Color(0xFFB9F4FF).copy(alpha=0.45f*pulse), 145f*s, Offset(cx,cy), style=Stroke(2f*s))
+        } else {
+            drawCircle(Color(0xFF020806), 166f*s, Offset(cx,cy))
+            ring(166f, Color(0xFF40564C), 2f)
+        }
+        // Twelve overlapping iris leaves slide inward to seal the event horizon.
+        if (active || irisProgress < 0.99f) {
+            for (i in 0 until 12) {
+                val a = i * 30f
+                rotate(a, Offset(cx,cy)) {
+                    val outer = 163f*s
+                    val inner = (163f - 158f*irisProgress)*s
+                    val blade = Path().apply {
+                        moveTo(cx, cy - inner)
+                        lineTo(cx - 40f*s, cy - outer)
+                        quadraticTo(cx, cy - 178f*s, cx + 40f*s, cy - outer)
+                        close()
+                    }
+                    drawPath(blade, Brush.linearGradient(
+                        listOf(Color(0xFF9BA9A1), Color(0xFF36433D), Color(0xFF111A16)),
+                        Offset(cx-20f*s,cy-outer), Offset(cx+20f*s,cy-inner)))
+                    drawPath(blade, Color(0xFFBAC5BE).copy(alpha=0.65f), style=Stroke(1f*s))
+                }
+            }
+            if (irisProgress > 0.92f) drawCircle(Color(0xFF070D0A), 12f*s, Offset(cx,cy))
+        }
+        // Fine inner rim highlights.
+        ring(169f, Color(0xFF8C9A92), 2f)
     }
 }
 
